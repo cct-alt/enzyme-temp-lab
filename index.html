@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>温度對酶反應速率的影響｜互動模擬實驗室</title>
+    <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+    <header class="topbar">
+        <div class="topbar-title">
+            <h1>🧪 温度對酶反應速率的影響</h1>
+            <span class="subtitle">澱粉酶分解澱粉（碘液測試）× 鎖鑰模型分子碰撞模擬</span>
+        </div>
+        <div class="topbar-controls">
+            <div class="speed-group" role="group" aria-label="模擬速度">
+                <span>模擬速度：</span>
+                <button class="speed-btn" data-speed="0.5">0.5x</button>
+                <button class="speed-btn active" data-speed="1">1x</button>
+                <button class="speed-btn" data-speed="2">2x</button>
+                <button class="speed-btn" data-speed="5">5x</button>
+            </div>
+            <button id="btnPause" class="btn btn-outline" disabled>⏸ 暫停</button>
+            <button id="btnResetAll" class="btn btn-danger-outline">↺ 全部重置</button>
+        </div>
+    </header>
+
+    <main class="dashboard">
+        <!-- 左欄：宏觀實驗 + 微觀分子動畫 -->
+        <section class="left-column">
+            <!-- 1. 宏觀實驗區 -->
+            <div class="card lab-card">
+                <div class="card-header">
+                    <h2>1. 實驗操作與點滴板觀察</h2>
+                    <span id="phaseBadge" class="badge badge-idle">請選擇温度開始實驗</span>
+                </div>
+
+                <!-- 標準 6 温度按鈕 -->
+                <div class="temp-selector">
+                    <div class="selector-label">
+                        <span>標準實驗温度（請逐一測試 6 組）：</span>
+                        <span id="progressText" class="progress-text">已完成 0 / 6</span>
+                    </div>
+                    <div class="temp-buttons" id="standardTempButtons">
+                        <button class="temp-btn" data-temp="0">0 °C<small>冰水浴</small></button>
+                        <button class="temp-btn" data-temp="20">20 °C<small>室温</small></button>
+                        <button class="temp-btn" data-temp="40">40 °C<small>溫水浴</small></button>
+                        <button class="temp-btn" data-temp="60">60 °C<small>熱水浴</small></button>
+                        <button class="temp-btn" data-temp="80">80 °C<small>高溫</small></button>
+                        <button class="temp-btn" data-temp="100">100 °C<small>沸水浴</small></button>
+                    </div>
+                </div>
+
+                <!-- 進階：自由調温滑桿 -->
+                <div class="free-mode-panel" id="freeModePanel">
+                    <div class="free-mode-header">
+                        <span id="freeModeTitle">🔒 進階探索：自由調温模式（完成 6 組標準實驗後解鎖，以尋找真正最適温度）</span>
+                        <button id="btnTeacherUnlock" class="btn-link">教師直接解鎖</button>
+                    </div>
+                    <div class="free-slider-row hidden" id="freeSliderRow">
+                        <label for="tempSlider">自選温度：<strong id="sliderVal">37</strong> °C</label>
+                        <input type="range" id="tempSlider" min="0" max="100" step="1" value="37" />
+                        <button id="btnRunCustom" class="btn btn-primary btn-sm">測試此温度</button>
+                    </div>
+                </div>
+
+                <!-- 水浴温度與計時器（已移除温度計圖示及温度描述句） -->
+                <div class="lab-stage">
+                    <div class="waterbath-box" id="waterbathBox">
+                        <div class="bath-label">目前水浴温度</div>
+                        <div class="bath-temp" id="bathTempDisplay">-- °C</div>
+                    </div>
+
+                    <div class="timer-box">
+                        <div class="timer-label">反應時間 (T)</div>
+                        <div class="timer-value" id="timerDisplay">0.0 <small>分鐘</small></div>
+                        <div class="timer-note">觀察上限：10.0 分鐘</div>
+                    </div>
+                </div>
+
+                <!-- 虛擬點滴板 -->
+                <div class="spotting-section">
+                    <div class="spotting-header">
+                        <span>點滴板（定時取出反應混合物滴加<strong>碘液</strong>）</span>
+                        <div class="iodine-legend">
+                            <span><i class="dot dot-starch"></i> 藍黑色（含澱粉）</span>
+                            <span><i class="dot dot-done"></i> 棕色（澱粉已消失）</span>
+                        </div>
+                    </div>
+                    <div class="spotting-tile" id="spottingTile">
+                        <!-- 由 main.js 動態生成 10 個凹槽 -->
+                    </div>
+                </div>
+
+                <!-- 實驗結果與「移回 40°C 驗證」互動區 -->
+                <div class="result-banner hidden" id="resultBanner">
+                    <div class="result-text" id="resultText"></div>
+                    <div class="result-actions" id="resultActions"></div>
+                </div>
+            </div>
+
+            <!-- 2. 微觀分子碰撞動畫區 -->
+            <div class="card micro-card">
+                <div class="card-header">
+                    <h2>2. 微觀分子碰撞模擬（鎖鑰模型）</h2>
+                    <div class="micro-stats" id="microStats">
+                        <span>有效酶：<strong id="statActiveEnz">--</strong></span>
+                        <span>已變性：<strong id="statDenaturedEnz">--</strong></span>
+                        <span>分子動能：<strong id="statKinetic">--</strong></span>
+                    </div>
+                </div>
+                <div class="canvas-wrapper micro-canvas-wrapper">
+                    <canvas id="moleculeCanvas"></canvas>
+                </div>
+                <div class="micro-legend">
+                    <span><i class="legend-shape enz-ok"></i> 正常澱粉酶（具方形活性部位）</span>
+                    <span><i class="legend-shape enz-bad"></i> 已變性酶（活性部位變形）</span>
+                    <span><i class="legend-shape sub-starch"></i> 受質：澱粉（方形，可互補結合）</span>
+                    <span><i class="legend-shape prod-maltose"></i> 生成物：麥芽糖（圓形，不能互補）</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 右欄：互動數據表 + 即時曲線圖 -->
+        <section class="right-column">
+            <!-- 3. 數據表（學生自行輸入 1/T 並檢查） -->
+            <div class="card table-card">
+                <div class="card-header">
+                    <h2>3. 實驗數據記錄表（請自行計算相對速率）</h2>
+                    <span class="hint-text">公式：相對速率 = 1 / T（取三位有效數字；未消失則填 0）</span>
+                </div>
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 16%;">温度 (°C)</th>
+                                <th style="width: 24%;">澱粉消失時間 T</th>
+                                <th style="width: 34%;">相對速率 1/T (min⁻¹)</th>
+                                <th style="width: 26%;">酶的狀態分析</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody">
+                            <tr class="empty-row">
+                                <td colspan="4">尚未有實驗數據，請從左側選擇温度開始測試。</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4. 即時圖表區 -->
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h2>4. 温度與酶相對反應速率關係圖</h2>
+                    <span class="hint-text">數據經上方驗證正確後自動描點</span>
+                </div>
+                <div class="canvas-wrapper chart-canvas-wrapper">
+                    <canvas id="chartCanvas"></canvas>
+                </div>
+                <div class="chart-footer" id="chartFooter">
+                    💡 步驟：完成實驗 → 在上方表格計算並檢查 1/T（三位有效數字）→ 觀察數據點如何連成曲線。
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 大螢幕温度平衡水浴過場視窗（所有温度的水統一為淺藍色） -->
+    <div class="equilibration-overlay hidden" id="equilibrationOverlay" role="dialog" aria-modal="true"
+        aria-labelledby="eqModalTitle">
+        <div class="equilibration-modal">
+            <div class="eq-modal-header">
+                <h2 id="eqModalTitle">實驗前步驟：水浴温度平衡</h2>
+                <div class="eq-modal-controls">
+                    <button id="btnEqPause" class="btn btn-sm eq-ctrl-btn">⏸ 暫停講解</button>
+                    <button id="btnEqSkip" class="btn btn-sm eq-ctrl-btn">⏭ 立即開始反應</button>
+                </div>
+            </div>
+
+            <div class="eq-visual-large">
+                <svg id="waterbathSvg" viewBox="0 0 460 225" aria-label="試管置於淺藍色水浴中進行温度平衡的示意圖">
+                    <!-- 水浴燒杯外框 -->
+                    <rect x="64" y="54" width="332" height="150" rx="12" fill="#f8fafc" stroke="#475569"
+                        stroke-width="3" />
+                    <!-- 淺藍色水浴液體（所有温度統一淺藍色） -->
+                    <rect id="svgWaterRect" x="68" y="88" width="324" height="112" rx="8" fill="#bae6fd" />
+                    <!-- 水面波紋 -->
+                    <path d="M74 96 Q114 90 154 96 T234 96 T314 96 T386 96" fill="none" stroke="#7dd3fc"
+                        stroke-width="2" />
+
+                    <!-- 冰塊群組（僅冰水浴 <= 5°C 顯示） -->
+                    <g id="svgIceGroup" class="hidden">
+                        <rect x="82" y="92" width="26" height="18" rx="4" fill="#e0f2fe" stroke="#38bdf8"
+                            stroke-width="1.6" transform="rotate(-8 95 101)" />
+                        <rect x="215" y="94" width="24" height="17" rx="4" fill="#e0f2fe" stroke="#38bdf8"
+                            stroke-width="1.6" transform="rotate(6 227 102)" />
+                        <rect x="348" y="92" width="26" height="18" rx="4" fill="#e0f2fe" stroke="#38bdf8"
+                            stroke-width="1.6" transform="rotate(11 361 101)" />
+                    </g>
+
+                    <!-- 蒸氣群組（僅高溫 >= 60°C 顯示） -->
+                    <g id="svgSteamGroup" class="hidden" stroke="#94a3b8" stroke-width="2.6" fill="none"
+                        stroke-linecap="round">
+                        <path d="M108 44 Q98 28 108 14" />
+                        <path d="M230 42 Q240 26 230 12" />
+                        <path d="M352 44 Q342 28 352 14" />
+                    </g>
+
+                    <!-- 試管 A：澱粉溶液 -->
+                    <g id="svgTubeStarch" class="svg-tube">
+                        <rect x="148" y="28" width="42" height="142" rx="21" fill="#ffffff" stroke="#334155"
+                            stroke-width="2.5" />
+                        <rect x="151" y="98" width="36" height="69" rx="17" fill="#c084fc" />
+                        <text x="169" y="20" text-anchor="middle" font-size="14" font-weight="700"
+                            fill="#581c87">澱粉溶液</text>
+                    </g>
+
+                    <!-- 試管 B：澱粉酶溶液（或驗證模式之原試管混合物） -->
+                    <g id="svgTubeEnzyme" class="svg-tube">
+                        <rect x="270" y="28" width="42" height="142" rx="21" fill="#ffffff" stroke="#334155"
+                            stroke-width="2.5" />
+                        <rect id="svgTubeEnzymeLiquid" x="273" y="98" width="36" height="69" rx="17" fill="#38bdf8" />
+                        <text id="svgTubeEnzymeLabel" x="291" y="20" text-anchor="middle" font-size="14"
+                            font-weight="700" fill="#0369a1">澱粉酶溶液</text>
+                    </g>
+
+                    <!-- 混合箭頭（步驟 2 顯示） -->
+                    <g id="svgMixArrow" class="hidden">
+                        <path d="M200 46 Q230 22 260 46" fill="none" stroke="#d97706" stroke-width="3.5"
+                            marker-end="url(#arrowhead)" />
+                        <defs>
+                            <marker id="arrowhead" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
+                                <polygon points="0 0, 7 3.5, 0 7" fill="#d97706" />
+                            </marker>
+                        </defs>
+                        <text x="230" y="72" text-anchor="middle" font-size="14" font-weight="800"
+                            fill="#b45309">混合並開始計時！</text>
+                    </g>
+
+                    <!-- 水浴温度標牌 -->
+                    <rect x="334" y="160" width="54" height="32" rx="7" fill="rgba(255, 255, 255, 0.92)"
+                        stroke="#0284c7" stroke-width="1.5" />
+                    <text id="svgTempLabel" x="361" y="181" text-anchor="middle" font-size="15" font-weight="800"
+                        fill="#0f172a">40 °C</text>
+                </svg>
+            </div>
+
+            <div class="eq-modal-footer">
+                <div class="eq-text-large" id="eqText"></div>
+                <div class="eq-track-large">
+                    <div class="eq-progress" id="eqProgress"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/model.js"></script>
+    <script src="./js/molecules.js"></script>
+    <script src="./js/chart.js"></script>
+    <script src="./js/main.js"></script>
+
+    <!-- ==================== 實驗後鞏固練習區 開始 ==================== -->
+    <section id="enzyme-quiz-section">
+        <style>
+            #enzyme-quiz-section {
+                max-width: 820px;
+                margin: 40px auto;
+                padding: 28px;
+                background: #ffffff;
+                border: 1px solid #dce4ec;
+                border-radius: 12px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+                font-family: "PingFang HK", "Microsoft JhengHei", sans-serif;
+                color: #2c3e50;
+                line-height: 1.9;
+            }
+    
+            #enzyme-quiz-section h2 {
+                margin-top: 0;
+                color: #1a5276;
+                border-bottom: 2px solid #3498db;
+                padding-bottom: 10px;
+            }
+    
+            .student-info-bar {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 16px;
+                background: #f4f8fb;
+                padding: 14px 18px;
+                border-radius: 8px;
+                margin-bottom: 20px;
+                align-items: center;
+            }
+    
+            .student-info-bar label {
+                font-weight: bold;
+                margin-right: 6px;
+            }
+    
+            .student-info-bar select {
+                padding: 6px 12px;
+                font-size: 15px;
+                border: 1px solid #bdc3c7;
+                border-radius: 6px;
+                background: #fff;
+            }
+    
+            .word-bank-box {
+                background: #fef9e7;
+                border: 1px dashed #f39c12;
+                border-radius: 8px;
+                padding: 12px 16px;
+                margin-bottom: 22px;
+            }
+    
+            .word-bank-title {
+                font-weight: bold;
+                color: #b7791f;
+                margin-bottom: 8px;
+                font-size: 14px;
+            }
+    
+            .word-bank-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+    
+            .word-chip {
+                background: #ffffff;
+                border: 1px solid #e67e22;
+                color: #d35400;
+                padding: 4px 12px;
+                border-radius: 20px;
+                font-size: 14px;
+                cursor: pointer;
+                user-select: none;
+                transition: all 0.15s;
+            }
+    
+            .word-chip:hover {
+                background: #e67e22;
+                color: #ffffff;
+            }
+    
+            .quiz-paragraph {
+                margin-bottom: 18px;
+                font-size: 16px;
+            }
+    
+            .quiz-paragraph h3 {
+                margin: 0 0 6px 0;
+                font-size: 17px;
+                color: #2980b9;
+            }
+    
+            .blank-input {
+                width: 115px;
+                padding: 3px 6px;
+                margin: 0 4px;
+                border: none;
+                border-bottom: 2px solid #3498db;
+                background: #f0f7fc;
+                font-size: 15px;
+                text-align: center;
+                color: #2c3e50;
+                outline: none;
+                border-radius: 4px 4px 0 0;
+                transition: background 0.2s;
+            }
+    
+            .blank-input:focus {
+                background: #d6eaf8;
+                border-bottom-color: #1b4f72;
+            }
+    
+            .blank-input.wide {
+                width: 145px;
+            }
+    
+            .blank-input.correct {
+                background: #d4efdf;
+                border-bottom-color: #27ae60;
+                color: #1e8449;
+                font-weight: bold;
+            }
+    
+            .blank-input.wrong {
+                background: #fadbd8;
+                border-bottom-color: #e74c3c;
+                color: #c0392b;
+                font-weight: bold;
+            }
+    
+            .quiz-actions {
+                margin-top: 24px;
+                display: flex;
+                align-items: center;
+                gap: 16px;
+                flex-wrap: wrap;
+            }
+    
+            #submitQuizBtn {
+                background: #27ae60;
+                color: #fff;
+                border: none;
+                padding: 10px 26px;
+                font-size: 16px;
+                font-weight: bold;
+                border-radius: 8px;
+                cursor: pointer;
+                transition: background 0.2s;
+            }
+    
+            #submitQuizBtn:hover:not(:disabled) {
+                background: #219150;
+            }
+    
+            #submitQuizBtn:disabled {
+                background: #95a5a6;
+                cursor: not-allowed;
+            }
+    
+            #quizStatusMsg {
+                font-size: 15px;
+                font-weight: bold;
+            }
+        </style>
+    
+        <h2>📝 實驗後鞏固練習：温度對酶活性的影響</h2>
+    
+        <!-- 學生資料選擇 -->
+        <div class="student-info-bar">
+            <div>
+                <label for="studentClass">班別：</label>
+                <select id="studentClass" required>
+                    <option value="">-- 請選擇 --</option>
+                </select>
+            </div>
+            <div>
+                <label for="studentNo">學號：</label>
+                <select id="studentNo" required>
+                    <option value="">-- 請選擇 --</option>
+                </select>
+            </div>
+        </div>
+    
+        <!-- 參考詞庫（支援點擊填入） -->
+        <div class="word-bank-box">
+            <div class="word-bank-title">💡 參考詞庫（可直接輸入，或先點選空格再點擊以下詞語填入）：</div>
+            <div class="word-bank-list" id="wordBankList"></div>
+        </div>
+    
+        <!-- 填充題段落 -->
+        <form id="enzymeQuizForm">
+            <div class="quiz-paragraph">
+                <h3>1. 低温時</h3>
+                <p>
+                    低温時，受質分子與酶分子的
+                    <input type="text" class="blank-input" data-idx="0" placeholder="(1)" autocomplete="off">
+                    很低，分子互相碰撞並形成
+                    <input type="text" class="blank-input wide" data-idx="1" placeholder="(2)" autocomplete="off">
+                    的機會很小，因此反應速率很低。換言之，酶在低温情況下是
+                    <input type="text" class="blank-input" data-idx="2" placeholder="(3)" autocomplete="off">
+                    的。<br>
+                    當温度上升時，受質分子和酶分子的動能增加，分子的運動加快，能互相碰撞並形成酶受質複合物的機會隨之增加，因此酶的反應速率
+                    <input type="text" class="blank-input" data-idx="3" placeholder="(4)" autocomplete="off">
+                    。
+                </p>
+            </div>
+    
+            <div class="quiz-paragraph">
+                <h3>2. 在最適温度時</h3>
+                <p>
+                    在
+                    <input type="text" class="blank-input" data-idx="4" placeholder="(5)" autocomplete="off">
+                    時，酶的反應速率最高。不同的酶有不同的最適温度。
+                </p>
+            </div>
+    
+            <div class="quiz-paragraph">
+                <h3>3. 温度高於最適温度時</h3>
+                <p>
+                    當温度上升至高於最適温度時，酶的反應速率會
+                    <input type="text" class="blank-input" data-idx="5" placeholder="(6)" autocomplete="off">
+                    。酶是
+                    <input type="text" class="blank-input" data-idx="6" placeholder="(7)" autocomplete="off">
+                    分子，維持酶分子形狀的鍵會受高温破壞，令分子的形狀（構象）改變，
+                    <input type="text" class="blank-input" data-idx="7" placeholder="(8)" autocomplete="off">
+                    再不能與受質分子結合，酶因此喪失催化功能，這現象稱為
+                    <input type="text" class="blank-input" data-idx="8" placeholder="(9)" autocomplete="off">
+                    。高温使酶變性的現象是
+                    <input type="text" class="blank-input" data-idx="9" placeholder="(10)" autocomplete="off">
+                    的。
+                </p>
+            </div>
+    
+            <div class="quiz-actions">
+                <button type="submit" id="submitQuizBtn">提交答案</button>
+                <span id="quizStatusMsg"></span>
+            </div>
+        </form>
+    
+        <script>
+            (function () {
+                // ================== 老師可自訂設定區 ==================
+                // 1. Google Apps Script 網頁應用程式網址
+                const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxZd09MXmovaMLbB4uwtmQ9ETbzw7VoQqzbeS4aTmcB77TmUDjHFGlzvsXULs1AR73haQ/exec";
+
+                // 2. 自訂班別與最大學號
+                const CLASS_LIST = ["4A", "4B", "4C", "4D"];
+                const MAX_STUDENT_NO = 40;
+                // =====================================================
+
+                // 標準答案設定（每題支援多個可接受寫法，系統會自動將「溫」轉為「温」比對）
+                const ANSWER_KEY = [
+                    ["動能"],
+                    ["酶受質複合物"],
+                    ["不活躍"],
+                    ["上升"],
+                    ["最適温度"],
+                    ["急劇下降"],
+                    ["蛋白", "蛋白質"],
+                    ["活性部位"],
+                    ["變性"],
+                    ["不可逆轉"]
+                ];
+
+                const classSelect = document.getElementById("studentClass");
+                const noSelect = document.getElementById("studentNo");
+                const wordBankEl = document.getElementById("wordBankList");
+                const inputs = Array.from(document.querySelectorAll("#enzymeQuizForm .blank-input"));
+                const form = document.getElementById("enzymeQuizForm");
+                const submitBtn = document.getElementById("submitQuizBtn");
+                const statusMsg = document.getElementById("quizStatusMsg");
+
+                let activeInput = inputs[0];
+                let hasSubmittedToSheet = false; // 記錄是否已傳送首次成績至 Google Sheet
+                let firstScore = 0;
+
+                // 產生班別與學號選項
+                CLASS_LIST.forEach(cls => {
+                    const opt = document.createElement("option");
+                    opt.value = cls;
+                    opt.textContent = cls;
+                    classSelect.appendChild(opt);
+                });
+                for (let i = 1; i <= MAX_STUDENT_NO; i++) {
+                    const opt = document.createElement("option");
+                    opt.value = i;
+                    opt.textContent = i;
+                    noSelect.appendChild(opt);
+                }
+
+                // 記錄目前焦點所在的空格，修改時清除錯誤紅底提示
+                inputs.forEach(inp => {
+                    inp.addEventListener("focus", () => {
+                        if (!inp.readOnly) {
+                            activeInput = inp;
+                        }
+                    });
+                    inp.addEventListener("input", () => {
+                        if (inp.classList.contains("wrong")) {
+                            inp.classList.remove("wrong");
+                            delete inp.dataset.needsFix;
+                        }
+                    });
+                });
+
+                // 尋找下一個需要填寫或修正的空格
+                function findNextTarget() {
+                    return inputs.find(
+                        el => !el.readOnly && (el.value.trim() === "" || el.dataset.needsFix === "true")
+                    );
+                }
+
+                // 隨機洗牌並產生詞庫按鈕
+                const words = ANSWER_KEY.map(ans => ans[0]).sort(() => Math.random() - 0.5);
+                words.forEach(word => {
+                    const chip = document.createElement("span");
+                    chip.className = "word-chip";
+                    chip.textContent = word;
+                    chip.addEventListener("click", () => {
+                        // 若目前焦點格已鎖定，或已填妥且非待修正題，自動跳到下一個空白／錯誤格
+                        if (
+                            !activeInput ||
+                            activeInput.readOnly ||
+                            (activeInput.value.trim() !== "" && activeInput.dataset.needsFix !== "true")
+                        ) {
+                            const target = findNextTarget();
+                            if (target) activeInput = target;
+                        }
+                        if (activeInput && !activeInput.readOnly) {
+                            activeInput.value = word;
+                            activeInput.classList.remove("wrong");
+                            delete activeInput.dataset.needsFix;
+
+                            const nextTarget = findNextTarget();
+                            if (nextTarget) {
+                                nextTarget.focus();
+                            }
+                        }
+                    });
+                    wordBankEl.appendChild(chip);
+                });
+
+                // 字串標準化（去除空白並統一「溫/温」）
+                function normalize(str) {
+                    return str.trim().replace(/溫/g, "温");
+                }
+
+                // 批改答案：答對轉綠並鎖定，答錯轉紅並標記為待修正
+                function gradeAnswers() {
+                    let score = 0;
+                    inputs.forEach((inp, idx) => {
+                        const val = normalize(inp.value);
+                        const isCorrect = ANSWER_KEY[idx].some(key => normalize(key) === val);
+                        inp.classList.remove("correct", "wrong");
+                        if (isCorrect) {
+                            score++;
+                            inp.classList.add("correct");
+                            inp.readOnly = true;
+                            delete inp.dataset.needsFix;
+                        } else {
+                            inp.classList.add("wrong");
+                            inp.readOnly = false;
+                            inp.dataset.needsFix = "true";
+                        }
+                    });
+                    return score;
+                }
+
+                // 提交／重新核對處理
+                form.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+
+                    // ===== 情況一：已傳送過首次成績，之後只在網頁本地核對答案 =====
+                    if (hasSubmittedToSheet) {
+                        const score = gradeAnswers();
+                        if (score === ANSWER_KEY.length) {
+                            submitBtn.textContent = "✅ 已全部改正";
+                            submitBtn.disabled = true;
+                            statusMsg.style.color = "#27ae60";
+                            statusMsg.textContent = `🎉 全部改正成功！（首次紀錄成績：${firstScore} / ${ANSWER_KEY.length}，本次核對不會重複傳送）`;
+                        } else {
+                            const wrongCount = ANSWER_KEY.length - score;
+                            statusMsg.style.color = "#d35400";
+                            statusMsg.textContent = `📝 目前已答對 ${score} / ${ANSWER_KEY.length} 題，尚有 ${wrongCount} 題（紅色）未正確，請再修改。`;
+                            const nextWrong = findNextTarget();
+                            if (nextWrong) nextWrong.focus();
+                        }
+                        return;
+                    }
+
+                    // ===== 情況二：首次提交（批改並傳送分數至 Google Sheet） =====
+                    if (!classSelect.value || !noSelect.value) {
+                        alert("請先選擇「班別」及「學號」！");
+                        return;
+                    }
+
+                    const userAnswers = inputs.map(inp => inp.value.trim());
+                    if (userAnswers.some(ans => ans === "")) {
+                        if (!confirm("仍有題目未填寫，確定要現在提交嗎？")) {
+                            return;
+                        }
+                    }
+
+                    const score = gradeAnswers();
+                    const payload = {
+                        className: classSelect.value,
+                        classNo: noSelect.value,
+                        score: `${score} / ${ANSWER_KEY.length}`,
+                        answers: userAnswers
+                    };
+
+                    submitBtn.disabled = true;
+                    statusMsg.style.color = "#2980b9";
+                    statusMsg.textContent = "⏳ 正在傳送首次成績至老師的試算表...";
+
+                    try {
+                        await fetch(GOOGLE_SCRIPT_URL, {
+                            method: "POST",
+                            mode: "no-cors",
+                            headers: { "Content-Type": "text/plain;charset=utf-8" },
+                            body: JSON.stringify(payload)
+                        });
+
+                        hasSubmittedToSheet = true;
+                        firstScore = score;
+                        classSelect.disabled = true;
+                        noSelect.disabled = true;
+
+                        if (score === ANSWER_KEY.length) {
+                            submitBtn.textContent = "✅ 已全部答對";
+                            statusMsg.style.color = "#27ae60";
+                            statusMsg.textContent = `🎉 已成功提交！你的得分：${score} / ${ANSWER_KEY.length}，全部正確！`;
+                        } else {
+                            submitBtn.textContent = "🔄 重新核對答案";
+                            submitBtn.disabled = false;
+                            statusMsg.style.color = "#d35400";
+                            statusMsg.textContent = `✅ 首次成績（${score} / ${ANSWER_KEY.length}）已傳送給老師。請修正紅色空格後按「重新核對答案」（不會重複傳送分數）。`;
+                            const firstWrong = findNextTarget();
+                            if (firstWrong) firstWrong.focus();
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        statusMsg.style.color = "#c0392b";
+                        statusMsg.textContent = "❌ 提交失敗，請檢查網絡連線或通知老師。";
+                        submitBtn.disabled = false;
+                    }
+                });
+            })();
+        </script>
+    </section>
+    <!-- ==================== 實驗後鞏固練習區 結束 ==================== -->
+</body>
+
+</html>
