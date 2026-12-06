@@ -386,7 +386,9 @@
             dom.resultText.innerHTML =
                 p.temp <= 10
                     ? `❄️ <strong>${p.temp} °C（澱粉沒有消失）：</strong>10 分鐘後碘液仍呈藍黑色。這是因為低温下分子動能極低，澱粉酶<strong>不活躍</strong>，但活性部位並未受損。請在右側數據表輸入相對速率（0）。`
-                    : `🔥 <strong>${p.temp} °C（澱粉沒有消失）：</strong>10 分鐘後碘液仍呈藍黑色。這是因為高溫令澱粉酶的活性部位形狀改變而<strong>變性</strong>，喪失催化功能。請在右側數據表輸入相對速率（0）。`;
+                    : p.denaturedRatio >= 0.95
+                        ? `🔥 <strong>${p.temp} °C（澱粉沒有消失）：</strong>10 分鐘後碘液仍呈藍黑色。這是因為高溫令澱粉酶的活性部位形狀改變而<strong>變性</strong>，喪失催化功能。請在右側數據表輸入相對速率（0）。`
+                        : `🔥 <strong>${p.temp} °C（澱粉未完全消失）：</strong>10 分鐘後碘液仍呈藍黑色。雖然仍有少量正常酶緩慢催化部分澱粉，但因大部分澱粉酶已<strong>變性</strong>，10 分鐘內未能把全部澱粉分解完畢。請在右側數據表輸入相對速率（0）。`;
 
             const verifyBtn = document.createElement("button");
             verifyBtn.className = "btn btn-primary btn-sm";
