@@ -51,7 +51,7 @@ window.EnzymeLab.Model = (function () {
 
     /**
      * 計算變性比例 (0.0 ~ 1.0)
-     * <= 42°C 不變性；60°C 約 60% 變性；>= 75°C 完全變性
+     * <= 37°C 不變性；38~40°C 約 6~10%（1 個酶變性）；60°C 約 64%（6 個）；>= 75°C 完全變性
      */
     function getDenaturedRatio(temp) {
         if (temp <= OPTIMUM_TEMP) return 0;
@@ -62,16 +62,16 @@ window.EnzymeLab.Model = (function () {
 
     /**
      * 顯著區分各温度下的粒子移動速率（像素/幀基準）
-     * 0°C   ≈ 0.02（幾乎靜止）
-     * 20°C  ≈ 0.22（緩慢漂移）
-     * 40°C  ≈ 0.84（明顯活躍）
-     * 60°C  ≈ 1.99（快速穿梭）
-     * 80°C  ≈ 3.75（高速碰撞）
-     * 100°C ≈ 6.20（劇烈翻騰）
+     * 0°C ≈ 0.04（幾乎靜止）
+     * 20°C ≈ 0.26（緩慢漂移）
+     * 40°C ≈ 0.64（明顯活躍）
+     * 60°C ≈ 1.17（快速移動）
+     * 80°C ≈ 1.84（高速碰撞）
+     * 100°C ≈ 2.65（劇烈運動）
      */
     function getKineticSpeed(temp) {
         const t = Math.max(0, Math.min(100, temp)) / 100;
-        return 0.02 + 0.35 * t + 5.83 * Math.pow(t, 2.35);
+        return 0.04 + 0.55 * t + 2.06 * Math.pow(t, 1.85);
     }
 
     /**
@@ -96,6 +96,14 @@ window.EnzymeLab.Model = (function () {
 
         const willFinish = rate >= 1 / MAX_TIME_MIN;
         const disappearTime = willFinish ? Number((1 / rate).toFixed(1)) : null;
+
+        // 只要仍有反應速率（rate > 0），微觀動畫即允許正常酶緩慢催化，並確保 10 分鐘內不會完全清空
+        const simTargetTime = willFinish
+            ? disappearTime
+            : rate > 0
+                ? Number(Math.max(MAX_TIME_MIN * 1.35, 1 / rate).toFixed(1))
+                : null;
+
         const exactRate = willFinish ? 1 / disappearTime : 0;
         const expectedRateStr = willFinish ? formatRate3SF(exactRate) : "0";
         const expectedRateNum = Number(expectedRateStr);
@@ -107,6 +115,7 @@ window.EnzymeLab.Model = (function () {
             rate: expectedRateNum,
             willFinish,
             disappearTime,
+            simTargetTime,
             denaturedRatio,
             kineticSpeed: getKineticSpeed(temp),
             statusLabel: getStatusLabel(temp, denaturedRatio, willFinish),
