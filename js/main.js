@@ -604,13 +604,13 @@
         }
 
         const p = state.currentParams;
-        const canCatalyze = state.phase === "running" && p && p.willFinish;
+        const canCatalyze = state.phase === "running" && p && p.simTargetTime !== null;
         molSim.update(
             dtSec,
             simDeltaMin,
             canCatalyze,
             state.simMinutes,
-            p ? p.disappearTime : null
+            p ? p.simTargetTime : null
         );
         molSim.render();
 
